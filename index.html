@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="tr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<style>:root{color-scheme:light}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
+<script>
+// GitHub Pages'te ortak veri yeri yok: "paylaşıldı" işaretleri bu cihazın tarayıcısında saklanır.
+(() => {
+  const AD = "video-takvimi-paylasim";
+  const oku = () => JSON.parse(localStorage.getItem(AD) || "{}");
+  try { localStorage.setItem(AD, JSON.stringify(oku())); } catch (e) { return; }
+  let dinle = null;
+  const yayinla = () => dinle && dinle({ docs: Object.keys(oku()).map(id => ({ id })), metadata: { fromCache: false } });
+  const degistir = f => { const v = oku(); f(v); localStorage.setItem(AD, JSON.stringify(v)); yayinla(); };
+  const db = {
+    collection: () => ({ onSnapshot: f => { dinle = f; setTimeout(yayinla, 0); return () => { dinle = null; }; } }),
+    doc: yol => {
+      const id = yol.split("/")[1];
+      return { set: async veri => degistir(v => { v[id] = veri; }), delete: async () => degistir(v => { delete v[id]; }) };
+    },
+  };
+  addEventListener("storage", e => { if (e.key === AD) yayinla(); });
+  window.claude = { use: async () => db };
+})();
+</script>
+<title>Rahatlatıcı Video Takvimi</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&family=Outfit:wght@500;700&display=swap">
+<style>
+/* Düzen: özet + sıradaki video, altında ay ay takvim (ya da liste); videoya dokununca oynatıcı açılır. */
+:root{
+  --zemin:#eef1f7; --yuzey:#ffffff; --yazi:#141a2e; --soluk:#5d6680; --cizgi:#d8ddea;
+  --vurgu:#3347d6; --vurgu-yazi:#ffffff; --tamam:#0d7a55; --tamam-yazi:#ffffff; --uyari:#9a5b00;
+  --baslik:"Outfit",system-ui,sans-serif; --metin:"Figtree",system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --zemin:#0b0f1d; --yuzey:#151b2f; --yazi:#eef1fb; --soluk:#9aa3c0; --cizgi:#283150;
+  --vurgu:#8d9bff; --vurgu-yazi:#0b0f1d; --tamam:#45d6a0; --tamam-yazi:#06231a; --uyari:#ffbf59; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --zemin:#0b0f1d; --yuzey:#151b2f; --yazi:#eef1fb; --soluk:#9aa3c0; --cizgi:#283150;
+  --vurgu:#8d9bff; --vurgu-yazi:#0b0f1d; --tamam:#45d6a0; --tamam-yazi:#06231a; --uyari:#ffbf59; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--zemin);color:var(--yazi);font:15px/1.5 var(--metin)}
+.sayfa{max-width:1040px;margin:0 auto;padding-block:24px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:24px}
+h1,h2,h3{font-family:var(--baslik);margin:0;text-wrap:balance;line-height:1.2}
+h1{font-size:clamp(26px,5vw,36px)}
+h2{font-size:20px}
+p{margin:0}
+.soluk{color:var(--soluk)}
+button{font:600 14px var(--metin);color:var(--yazi);background:var(--yuzey);border:1px solid var(--cizgi);border-radius:8px;padding:9px 14px;cursor:pointer}
+button:hover{border-color:var(--vurgu)}
+button:focus-visible,video:focus-visible{outline:3px solid var(--vurgu);outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}
+button.ana{background:var(--vurgu);border-color:var(--vurgu);color:var(--vurgu-yazi)}
+button.tamam{background:var(--tamam);border-color:var(--tamam);color:var(--tamam-yazi)}
+
+header{display:flex;flex-direction:column;gap:12px}
+.toplar{display:flex;flex-wrap:wrap;gap:5px}
+.toplar i{width:11px;height:11px;border-radius:50%;border:1.5px solid var(--soluk);opacity:.55}
+.toplar i.p{background:var(--tamam);border-color:var(--tamam);opacity:1}
+.toplar i.g{border-color:var(--uyari);background:var(--uyari);opacity:1}
+
+.sira{display:grid;grid-template-columns:minmax(92px,150px) minmax(0,1fr);gap:18px;align-items:center;background:var(--yuzey);border:1px solid var(--cizgi);border-radius:14px;padding:14px}
+.sira img{width:100%;aspect-ratio:9/16;object-fit:cover;border-radius:8px;display:block;cursor:pointer}
+.sira div{display:flex;flex-direction:column;gap:6px;align-items:flex-start;min-width:0}
+.sira .ne-zaman{font:700 clamp(18px,4vw,24px)/1.2 var(--baslik);color:var(--vurgu)}
+.uyari{color:var(--uyari);font-weight:600;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+
+.sekme{display:flex;gap:8px}
+.sekme button[aria-pressed="true"]{background:var(--yazi);border-color:var(--yazi);color:var(--zemin)}
+
+.ay{display:flex;flex-direction:column;gap:10px;margin-bottom:28px}
+.izgara{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:clamp(4px,1vw,10px)}
+.gunadi{font-size:12px;font-weight:600;color:var(--soluk);text-align:center}
+.bos{min-height:20px}
+.gun{display:flex;flex-direction:column;gap:3px;padding:0;border:0;background:none;text-align:left;min-width:0;border-radius:8px}
+.gun .tarih{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
+.gun .tarih small{color:var(--soluk);font-weight:500;font-size:11px}
+.resim{position:relative;display:block;border-radius:8px;overflow:hidden;border:2px solid transparent;background:var(--cizgi)}
+.resim img{display:block;width:100%;aspect-ratio:3/4;object-fit:cover;object-position:center 40%}
+.gun:hover .resim{border-color:var(--vurgu)}
+.gun.bugun .resim{border-color:var(--vurgu);box-shadow:0 0 0 2px var(--vurgu)}
+.gun.bugun .tarih{color:var(--vurgu)}
+.gun.paylasildi img{opacity:.35}
+.isaret{position:absolute;inset:auto 0 0 0;background:var(--tamam);color:var(--tamam-yazi);font-size:11px;font-weight:600;text-align:center;padding:2px 0}
+.isaret.g{background:var(--uyari);color:var(--zemin)}
+.gun .ad{font-size:12.5px;line-height:1.3;color:var(--soluk)}
+@media (max-width:640px){.gun .ad,.gun .tarih small{display:none}.isaret{font-size:0;padding:3px 0}}
+
+.liste{display:flex;flex-direction:column;gap:8px}
+.satir{display:grid;grid-template-columns:54px minmax(0,1fr) auto;gap:14px;align-items:center;text-align:left;padding:8px;border-radius:10px;font-weight:400}
+.satir img{width:54px;aspect-ratio:9/16;object-fit:cover;border-radius:6px;display:block}
+.satir span{display:flex;flex-direction:column;min-width:0}
+.satir b{font-weight:600}
+.durum{font-size:12px;font-weight:600;color:var(--soluk);text-align:right}
+.durum.p{color:var(--tamam)}
+.durum.g{color:var(--uyari)}
+
+dialog{width:min(760px,calc(100vw - 24px));max-height:calc(100% - 24px);padding:16px;border:1px solid var(--cizgi);border-radius:16px;background:var(--yuzey);color:var(--yazi);overflow:auto}
+dialog::backdrop{background:rgba(5,8,18,.75)}
+.oyun{display:grid;grid-template-columns:minmax(0,auto) minmax(220px,1fr);gap:18px;align-items:start}
+.oyun video{display:block;height:min(78vh,640px);aspect-ratio:9/16;max-width:100%;background:#000;border-radius:10px}
+.bilgi{display:flex;flex-direction:column;gap:12px;min-width:0}
+.dugmeler{display:flex;flex-wrap:wrap;gap:8px}
+code{display:block;font:13px/1.5 ui-monospace,Consolas,monospace;background:var(--zemin);border-radius:8px;padding:8px 10px;overflow-wrap:anywhere;user-select:all}
+@media (max-width:620px){.oyun{grid-template-columns:minmax(0,1fr)}.oyun video{height:auto;width:min(100%,calc(48vh * .5625));margin:0 auto}}
+footer{font-size:13px;color:var(--soluk);max-width:65ch}
+</style>
+
+<div class="sayfa">
+  <header>
+    <h1>Rahatlatıcı Video Takvimi</h1>
+    <p class="soluk" id="ozet">Takvim yükleniyor…</p>
+    <div class="toplar" id="toplar" aria-hidden="true"></div>
+    <p id="sayac" hidden></p>
+    <p class="soluk" id="kayit-notu" hidden></p>
+  </header>
+  <section class="sira" id="sira" hidden></section>
+  <p class="uyari" id="geciken" hidden></p>
+  <nav class="sekme" aria-label="Görünüm">
+    <button id="s-takvim" aria-pressed="true">Takvim</button>
+    <button id="s-liste" aria-pressed="false">Liste</button>
+  </nav>
+  <main>
+    <div id="takvim"></div>
+    <div id="liste" class="liste" hidden></div>
+  </main>
+  <footer>Bu panel yalnız planı gösterir, videoları kendisi paylaşmaz. Buradaki videolar küçültülmüş önizlemedir; paylaşırken bilgisayardaki asıl dosyayı yükle. “Paylaşıldı” işaretleri yalnız işaretlediğin cihazda görünür.</footer>
+</div>
+
+<dialog id="pencere" aria-labelledby="p-ad">
+  <div class="oyun">
+    <video id="p-video" controls playsinline loop></video>
+    <div class="bilgi">
+      <p class="soluk" id="p-no"></p>
+      <h2 id="p-ad"></h2>
+      <p id="p-tarih"></p>
+      <button id="p-isaret" hidden></button>
+      <p class="uyari" id="p-hata" hidden></p>
+      <div>
+        <p class="soluk">Paylaşılacak dosya (yaris\cikti\50-video)</p>
+        <code id="p-dosya"></code>
+        <p class="soluk">30 MB altı kopyası: aynı adın sonunda <b style="white-space:nowrap">-telefon</b></p>
+      </div>
+      <div class="dugmeler">
+        <button id="p-kopyala">Dosya adını kopyala</button>
+        <button id="p-onceki">‹ Önceki</button>
+        <button id="p-sonraki">Sonraki ›</button>
+        <button id="p-kapat">Kapat</button>
+      </div>
+    </div>
+  </div>
+</dialog>
+
+<script>
+(() => {
+  const AY = ["Ocak","Şubat","Mart","Nisan","Mayıs","Haziran","Temmuz","Ağustos","Eylül","Ekim","Kasım","Aralık"];
+  const GUN = ["Pazar","Pazartesi","Salı","Çarşamba","Perşembe","Cuma","Cumartesi"];
+  const $ = id => document.getElementById(id);
+  const iki = n => String(n).padStart(2, "0");
+  const gunTarihi = s => { const [y, a, g] = s.split("-").map(Number); return new Date(y, a - 1, g); };
+  const anahtar = d => `${d.getFullYear()}-${iki(d.getMonth() + 1)}-${iki(d.getDate())}`;
+  const uzun = d => `${d.getDate()} ${AY[d.getMonth()]} ${GUN[d.getDay()]}`;
+  const el = (tag, sinif, yazi) => {
+    const e = document.createElement(tag);
+    if (sinif) e.className = sinif;
+    if (yazi !== undefined) e.textContent = yazi;
+    return e;
+  };
+  const resim = v => { const i = el("img"); i.src = `kapak/${iki(v.no)}.jpg`; i.alt = ""; i.loading = "lazy"; return i; };
+
+  let videolar = [];
+  let paylasilan = new Set();
+  let depo = null;          // paylaşım işaretlerinin tutulduğu yer; yoksa işaret düğmeleri gizli kalır
+  let hazir = false;        // işaretler okundu mu
+  let acik = 0;             // oynatıcıdaki video numarası
+  let mesgul = false;
+
+  const bugun = () => anahtar(new Date());
+  const kimlik = v => "v" + iki(v.no);
+  const durum = v => paylasilan.has(kimlik(v)) ? "p" : (hazir && v.tarih < bugun() ? "g" : "");
+
+  function nezaman(v) {
+    const fark = Math.round((gunTarihi(v.tarih) - gunTarihi(bugun())) / 864e5);
+    const on = fark === 0 ? "Bugün" : fark === 1 ? "Yarın" : fark > 1 ? `${fark} gün sonra` : `${-fark} gün önce`;
+    return `${on}, saat ${v.saat}`;
+  }
+
+  function takvimCiz() {
+    const kok = $("takvim");
+    kok.replaceChildren();
+    const aylar = new Map();
+    for (const v of videolar) {
+      const k = v.tarih.slice(0, 7);
+      if (!aylar.has(k)) aylar.set(k, []);
+      aylar.get(k).push(v);
+    }
+    for (const liste of aylar.values()) {
+      const ilk = gunTarihi(liste[0].tarih), son = gunTarihi(liste[liste.length - 1].tarih);
+      const bolum = el("section", "ay");
+      bolum.append(el("h2", "", `${AY[ilk.getMonth()]} ${ilk.getFullYear()}`));
+      const izgara = el("div", "izgara");
+      for (const ad of ["Pzt","Sal","Çar","Per","Cum","Cmt","Paz"]) izgara.append(el("div", "gunadi", ad));
+      const sutun = d => (d.getDay() + 6) % 7;
+      for (let i = 0; i < sutun(ilk); i++) izgara.append(el("div", "bos"));
+      for (const v of liste) {
+        const d = gunTarihi(v.tarih), s = durum(v);
+        const b = el("button", "gun" + (v.tarih === bugun() ? " bugun" : "") + (s === "p" ? " paylasildi" : ""));
+        b.type = "button";
+        b.setAttribute("aria-label", `${uzun(d)}, ${v.duzenek}, ${v.renk}${s === "p" ? ", paylaşıldı" : ""}`);
+        const t = el("span", "tarih", String(d.getDate()));
+        t.append(el("small", "", "No " + v.no));
+        const r = el("span", "resim");
+        r.append(resim(v));
+        if (s) r.append(el("span", "isaret" + (s === "g" ? " g" : ""), s === "p" ? "Paylaşıldı" : "Günü geçti"));
+        b.append(t, r, el("span", "ad", v.duzenek));
+        b.onclick = () => ac(v.no);
+        izgara.append(b);
+      }
+      if (son) for (let i = sutun(son); i < 6; i++) izgara.append(el("div", "bos"));
+      bolum.append(izgara);
+      kok.append(bolum);
+    }
+  }
+
+  function listeCiz() {
+    $("liste").replaceChildren(...videolar.map(v => {
+      const b = el("button", "satir"); b.type = "button";
+      const orta = el("span");
+      orta.append(el("b", "", `${uzun(gunTarihi(v.tarih))} · ${v.saat}`),
+                  el("span", "", `${v.no}. ${v.duzenek}, ${v.renk}`),
+                  el("span", "soluk", `${v.sure} saniye`));
+      const s = durum(v);
+      b.append(resim(v), orta, el("span", "durum " + s, s === "p" ? "Paylaşıldı" : s === "g" ? "Günü geçti" : ""));
+      b.onclick = () => ac(v.no);
+      return b;
+    }));
+  }
+
+  function ustCiz() {
+    const ilk = gunTarihi(videolar[0].tarih), son = gunTarihi(videolar[videolar.length - 1].tarih);
+    $("ozet").textContent = `${videolar.length} video, her gün saat ${videolar[0].saat}. ${ilk.getDate()} ${AY[ilk.getMonth()]} ${ilk.getFullYear()} – ${son.getDate()} ${AY[son.getMonth()]} ${son.getFullYear()}`;
+    $("toplar").replaceChildren(...videolar.map(v => el("i", durum(v))));
+    $("sayac").hidden = !hazir;
+    $("sayac").textContent = `Paylaşılan: ${paylasilan.size} / ${videolar.length}`;
+
+    const siradaki = videolar.find(v => v.tarih >= bugun() && !paylasilan.has(kimlik(v)));
+    const kutu = $("sira");
+    kutu.hidden = !siradaki;
+    if (siradaki) {
+      const i = resim(siradaki); i.onclick = () => ac(siradaki.no);
+      const d = el("div");
+      const b = el("button", "ana", "Videoyu izle"); b.type = "button"; b.onclick = () => ac(siradaki.no);
+      d.append(el("p", "soluk", "Sıradaki video"), el("p", "ne-zaman", nezaman(siradaki)),
+               el("h2", "", `${siradaki.duzenek}, ${siradaki.renk}`),
+               el("p", "soluk", `${uzun(gunTarihi(siradaki.tarih))} · No ${siradaki.no} · ${siradaki.sure} saniye`), b);
+      kutu.replaceChildren(i, d);
+    }
+    const gec = videolar.filter(v => durum(v) === "g");
+    $("geciken").hidden = !gec.length;
+    if (gec.length) {
+      const b = el("button", "", "İlkini aç"); b.type = "button"; b.onclick = () => ac(gec[0].no);
+      $("geciken").replaceChildren(el("span", "", `${gec.length} videonun günü geçti, paylaşıldı olarak işaretlenmedi.`), b);
+    }
+  }
+
+  function pencereCiz() {
+    const v = videolar[acik - 1];
+    if (!v) return;
+    $("p-no").textContent = `Video ${v.no} / ${videolar.length} · ${v.sure} saniye`;
+    $("p-ad").textContent = `${v.duzenek}, ${v.renk}`;
+    $("p-tarih").textContent = `${uzun(gunTarihi(v.tarih))} ${gunTarihi(v.tarih).getFullYear()}, saat ${v.saat}`;
+    $("p-dosya").textContent = v.ad + ".mp4";
+    const dugme = $("p-isaret"), var_ = paylasilan.has(kimlik(v));
+    dugme.hidden = !(depo && hazir);
+    dugme.disabled = mesgul;
+    dugme.className = var_ ? "tamam" : "ana";
+    dugme.textContent = var_ ? "✓ Paylaşıldı (geri almak için dokun)" : "Paylaşıldı olarak işaretle";
+    $("p-onceki").disabled = acik <= 1;
+    $("p-sonraki").disabled = acik >= videolar.length;
+  }
+
+  function ac(no) {
+    acik = no;
+    const video = $("p-video");
+    video.poster = `kapak/${iki(no)}.jpg`;
+    video.src = `videolar/${iki(no)}.mp4`;
+    $("p-hata").hidden = true;
+    $("p-kopyala").textContent = "Dosya adını kopyala";
+    pencereCiz();
+    if (!$("pencere").open) $("pencere").showModal();
+    video.play().catch(() => {});
+  }
+
+  function ciz() { ustCiz(); takvimCiz(); listeCiz(); if ($("pencere").open) pencereCiz(); }
+
+  function gorunum(ad) {
+    const liste = ad === "liste";
+    $("liste").hidden = !liste;
+    $("takvim").hidden = liste;
+    $("s-liste").setAttribute("aria-pressed", String(liste));
+    $("s-takvim").setAttribute("aria-pressed", String(!liste));
+  }
+  $("s-takvim").onclick = () => gorunum("takvim");
+  $("s-liste").onclick = () => gorunum("liste");
+
+  // videoyu hemen durdur: "close" olayı gizli görünümde gecikebiliyor
+  const durdur = () => { const v = $("p-video"); v.pause(); v.removeAttribute("src"); v.load(); };
+  const kapat = () => { $("pencere").close(); durdur(); };
+  $("p-kapat").onclick = kapat;
+  $("pencere").addEventListener("cancel", durdur);
+  $("pencere").addEventListener("close", () => { if (!$("pencere").open) durdur(); });
+  $("pencere").addEventListener("click", e => { if (e.target === $("pencere")) kapat(); });
+  $("p-onceki").onclick = () => { if (acik > 1) ac(acik - 1); };
+  $("p-sonraki").onclick = () => { if (acik < videolar.length) ac(acik + 1); };
+  $("p-kopyala").onclick = () => {
+    const secim = () => { const r = document.createRange(); r.selectNodeContents($("p-dosya")); const s = getSelection(); s.removeAllRanges(); s.addRange(r); $("p-kopyala").textContent = "Seçildi, kopyala"; };
+    try { navigator.clipboard.writeText($("p-dosya").textContent).then(() => { $("p-kopyala").textContent = "Kopyalandı"; }, secim); }
+    catch (e) { secim(); }
+  };
+  $("p-isaret").onclick = async () => {
+    const v = videolar[acik - 1];
+    if (!v || !depo || mesgul) return;
+    mesgul = true; $("p-hata").hidden = true; pencereCiz();
+    try {
+      const belge = depo.doc("paylasim/" + kimlik(v));
+      if (paylasilan.has(kimlik(v))) await belge.delete();
+      else await belge.set({ zaman: new Date().toISOString() });
+    } catch (e) {
+      $("p-hata").textContent = "İşaret kaydedilemedi. Bağlantını kontrol edip yeniden dene.";
+      $("p-hata").hidden = false;
+    }
+    mesgul = false; pencereCiz();
+  };
+
+  function not(yazi) { $("kayit-notu").textContent = yazi; $("kayit-notu").hidden = !yazi; }
+
+  async function isaretleriBagla() {
+    depo = window.claude ? await window.claude.use("db") : null;
+    if (!depo) { not("Bu görünümde “paylaşıldı” işareti kullanılamıyor."); return; }
+    const bekle = setTimeout(() => not("Paylaşım işaretlerine henüz ulaşılamıyor."), 10000);
+    depo.collection("paylasim").onSnapshot(anlik => {
+      if (!anlik.metadata.fromCache) { clearTimeout(bekle); not(""); }
+      paylasilan = new Set(anlik.docs.map(d => d.id));
+      hazir = true;
+      ciz();
+    }, () => { clearTimeout(bekle); hazir = false; not("Paylaşım işaretleri şu anda okunamıyor."); ciz(); });
+  }
+
+  fetch("veri.json").then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(veri => {
+    videolar = veri;
+    ciz();
+    isaretleriBagla();
+    // gece yarısından sonra açık kalan sayfada "bugün" güncellensin
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) ciz(); });
+  }).catch(() => { $("ozet").textContent = "Takvim bilgisi yüklenemedi. Sayfayı yenile."; });
+})();
+</script>
